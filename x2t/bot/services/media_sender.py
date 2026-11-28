@@ -5,13 +5,13 @@ import logging
 from pathlib import Path
 from typing import List, Optional, Union
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramEntityTooLarge
 from aiogram.types import FSInputFile, InputMediaPhoto, InputMediaVideo, Message
 
 from x2t.bot.config import bot_config
 from x2t.bot.keyboards.inline import get_tweet_keyboard
 from x2t.bot.services.mtproto_client import mtproto_client
-from x2t.models import MediaType, PostMediaResult
+from x2t.models import MediaItem, MediaType, PostMediaResult
 
 logger = logging.getLogger("x2t.bot")
 
@@ -64,6 +64,36 @@ def cleanup_temp_media(result: PostMediaResult):
                 logger.warning(f"Failed to delete temp file {item.local_path}: {e}")
 
 
+def _is_entity_too_large(exc: Exception) -> bool:
+    """Return True if exception indicates Telegram's 50 MB Bot API upload limit was exceeded."""
+    if isinstance(exc, TelegramEntityTooLarge):
+        return True
+    msg = str(exc).lower()
+    return "request entity too large" in msg or "file is too big" in msg
+
+
+def _build_oversized_fallback_text(caption: Optional[str], items: List[MediaItem]) -> str:
+    """Build direct-download fallback message when Bot API rejects oversized media."""
+    prefix = f"{caption}\n\n" if caption else ""
+    if len(items) == 1:
+        safe_url = html.escape(items[0].url, quote=True)
+        return (
+            f"{prefix}"
+            "⚠️ <b>حجم این فایل بیش از ۵۰ مگابایت است.</b>\n"
+            f"📥 <a href=\"{safe_url}\">برای دانلود مستقیم با بالاترین کیفیت اینجا کلیک کنید</a>"
+        )
+
+    links = "\n".join(
+        f"• <a href=\"{html.escape(item.url, quote=True)}\">دانلود فایل {idx}</a>"
+        for idx, item in enumerate(items, start=1)
+    )
+    return (
+        f"{prefix}"
+        "⚠️ <b>حجم فایل‌های این پست بیش از ۵۰ مگابایت است.</b>\n"
+        f"📥 لینک‌های دانلود مستقیم:\n{links}"
+    )
+
+
 async def send_post_media(
     bot: Bot,
     chat_id: Union[int, str],
@@ -81,7 +111,7 @@ async def send_post_media(
 
     try:
         # Priority 1: Use MTProto Client (Supports up to 2000 MB / 2 GB with high-speed parallel uploads)
-        if mtproto_client.is_ready():
+        if await mtproto_client.ensure_ready():
             try:
                 logger.info(f"Sending media via MTProto for chat {chat_id} (2GB mode)...")
                 msgs = await mtproto_client.send_post_media_mtproto(
@@ -94,13 +124,15 @@ async def send_post_media(
                 return msgs
             except Exception as e:
                 logger.warning(f"MTProto sending failed: {e}. Falling back to standard Bot API...")
+                if not mtproto_client.is_ready() or isinstance(e, (ConnectionError, OSError, TimeoutError)):
+                    await mtproto_client.mark_disconnected()
 
         # Priority 2: Standard Bot API
-        if len(result.items) == 1:
-            item = result.items[0]
-            file = FSInputFile(item.local_path)
+        try:
+            if len(result.items) == 1:
+                item = result.items[0]
+                file = FSInputFile(item.local_path)
 
-            try:
                 if item.type == MediaType.GIF or item.is_gif:
                     msg = await bot.send_animation(
                         chat_id=chat_id,
@@ -135,69 +167,64 @@ async def send_post_media(
                         reply_to_message_id=reply_to_message_id,
                     )
                     sent_messages.append(msg)
-            except TelegramBadRequest as e:
-                if "Request Entity Too Large" in str(e) or "file is too big" in str(e).lower():
-                    logger.warning(f"File too big for local upload ({item.size_bytes} bytes). Sending streaming link...")
-                    fallback_caption = caption or ""
-                    fallback_text = (
-                        f"{fallback_caption}\n\n"
-                        "⚠️ <b>حجم این ویدیو بیش از ۵۰ مگابایت است.</b>\n"
-                        f"📥 <a href=\"{item.url}\">برای دانلود مستقیم با بالاترین کیفیت اینجا کلیک کنید</a>"
-                    )
-                    msg = await bot.send_message(
+            else:  # Multi-Media
+                media_group = []
+                for idx, item in enumerate(result.items):
+                    file = FSInputFile(item.local_path)
+                    item_caption = caption if idx == 0 else None
+                    item_parse_mode = "HTML" if (idx == 0 and caption) else None
+
+                    if item.type == MediaType.PHOTO:
+                        media_group.append(
+                            InputMediaPhoto(
+                                media=file,
+                                caption=item_caption,
+                                parse_mode=item_parse_mode,
+                            )
+                        )
+                    else:
+                        media_group.append(
+                            InputMediaVideo(
+                                media=file,
+                                width=item.width,
+                                height=item.height,
+                                duration=int(item.duration_seconds) if item.duration_seconds else None,
+                                caption=item_caption,
+                                parse_mode=item_parse_mode,
+                                supports_streaming=True,
+                            )
+                        )
+
+                group_msgs = await bot.send_media_group(
+                    chat_id=chat_id,
+                    media=media_group,
+                    reply_to_message_id=reply_to_message_id,
+                )
+                sent_messages.extend(group_msgs)
+
+                if not is_clean:
+                    btn_msg = await bot.send_message(
                         chat_id=chat_id,
-                        text=fallback_text,
+                        text="🔗 <i>اطلاعات و لینک پست در توییتر:</i>",
                         parse_mode="HTML",
                         reply_markup=reply_markup,
-                        reply_to_message_id=reply_to_message_id,
                     )
-                    sent_messages.append(msg)
-                else:
-                    raise
+                    sent_messages.append(btn_msg)
 
-        else:  # Multi-Media
-            media_group = []
-            for idx, item in enumerate(result.items):
-                file = FSInputFile(item.local_path)
-                item_caption = caption if idx == 0 else None
-                item_parse_mode = "HTML" if (idx == 0 and caption) else None
-
-                if item.type == MediaType.PHOTO:
-                    media_group.append(
-                        InputMediaPhoto(
-                            media=file,
-                            caption=item_caption,
-                            parse_mode=item_parse_mode,
-                        )
-                    )
-                else:
-                    media_group.append(
-                        InputMediaVideo(
-                            media=file,
-                            width=item.width,
-                            height=item.height,
-                            duration=int(item.duration_seconds) if item.duration_seconds else None,
-                            caption=item_caption,
-                            parse_mode=item_parse_mode,
-                            supports_streaming=True,
-                        )
-                    )
-
-            group_msgs = await bot.send_media_group(
-                chat_id=chat_id,
-                media=media_group,
-                reply_to_message_id=reply_to_message_id,
-            )
-            sent_messages.extend(group_msgs)
-
-            if not is_clean:
-                btn_msg = await bot.send_message(
+        except (TelegramEntityTooLarge, TelegramBadRequest) as e:
+            if _is_entity_too_large(e):
+                logger.warning("Media too big for Bot API upload. Sending direct download link(s)...")
+                fallback_text = _build_oversized_fallback_text(caption, result.items)
+                msg = await bot.send_message(
                     chat_id=chat_id,
-                    text="🔗 <i>اطلاعات و لینک پست در توییتر:</i>",
+                    text=fallback_text,
                     parse_mode="HTML",
                     reply_markup=reply_markup,
+                    reply_to_message_id=reply_to_message_id,
                 )
-                sent_messages.append(btn_msg)
+                sent_messages.append(msg)
+            else:
+                raise
 
         return sent_messages
 
