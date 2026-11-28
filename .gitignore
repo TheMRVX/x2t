@@ -29,6 +29,7 @@ wheels/
 htmlcov/
 
 # Local data / output
+.worktrees/
 downloads/
 test_downloads/
 temp/
