@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-11-29
+
+### Fixed
+- Added startup retry handling, connection health checks (`is_connected`), and cooldown-gated lazy reconnection to `MTProtoClient` so transient Telegram startup errors (such as `500 RPC_CALL_FAIL` or `FloodWait`) no longer trap the bot permanently in the 50 MB Bot API fallback mode.
+- Fixed oversized media fallback in `send_post_media` to catch `aiogram.exceptions.TelegramEntityTooLarge` (HTTP 413) for both single-media and multi-media album deliveries, returning direct download links instead of raising unhandled generic error incidents.
+
 ## [1.1.0] - 2026-09-16
 
 ### Added
@@ -32,3 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Telegram Bot service supporting standard Bot API and MTProto direct upload modes (up to 2 GB).
 - Persistent SQLite database with WAL mode and anti-flood throttling middleware.
 - Multi-architecture container deployment configurations for Docker and Docker Compose.
+
+[1.1.1]: https://github.com/TheMRVX/x2t/compare/v1.1.0...v1.1.1
+[1.1.0]: https://github.com/TheMRVX/x2t/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/TheMRVX/x2t/releases/tag/v1.0.0
