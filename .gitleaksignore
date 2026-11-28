@@ -1,0 +1,3 @@
+# False positives on placeholder API_HASH=your_api_hash_here in historical commit 0d1fc77b
+0d1fc77b76ce8c214e212e61a16df74ce39718d1:README_FA.md:generic-api-key:172
+0d1fc77b76ce8c214e212e61a16df74ce39718d1:README.md:generic-api-key:172
