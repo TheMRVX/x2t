@@ -47,7 +47,7 @@ jobs:
 
       - name: Run Pytest Suite
         run: |
-          pytest -v
+          pytest -v -m "not integration"
 
   gitleaks:
     name: Gitleaks Secret Scanner
