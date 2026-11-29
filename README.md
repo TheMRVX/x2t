@@ -113,8 +113,8 @@ x2t/
 │   └── models.py        Pydantic domain models (PostMediaResult, MediaItem, ProfileFilterOptions)
 ├── docker-compose.yml   Production container orchestration
 ├── Dockerfile           Container definition with FFmpeg and build dependencies
-├── pyproject.toml       Package metadata and dependencies (PEP 621)
-└── requirements.txt     Direct package requirements
+├── pyproject.toml       Package metadata and compatible dependency bounds (PEP 621)
+└── uv.lock              Locked cross-platform dependencies for reproducible builds
 ```
 
 ## Requirements

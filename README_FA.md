@@ -112,8 +112,8 @@ x2t/
 │   └── models.py        مدل‌های داده‌ای Pydantic (PostMediaResult, MediaItem, ProfileFilterOptions)
 ├── docker-compose.yml   تنظیمات داکر کامپوز برای اجرای در پروداکشن
 ├── Dockerfile           ایمیج استاندارد شامل وابستگی‌های سیستمی و FFmpeg
-├── pyproject.toml       مشخصات و وابستگی‌های پکیج پایتون (PEP 621)
-└── requirements.txt     فهرست وابستگی‌های پروژه
+├── pyproject.toml       مشخصات و بازه وابستگی‌های پکیج پایتون (PEP 621)
+└── uv.lock              فایل قفل‌شده نسخه‌ها برای بیلد تکرارپذیر داکر و CI
 ```
 
 ## پیش‌نیازها

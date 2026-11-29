@@ -38,18 +38,16 @@ Please take a moment to review this guide and our [Code of Conduct](CODE_OF_COND
 2. **Create a virtual environment** and install development dependencies:
 
    ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-   pip install --upgrade pip
-   pip install -r requirements.txt
-   pip install -e ".[dev]"
+   uv sync --extra dev
+   # Or with standard pip:
+   # python3 -m venv .venv && source .venv/bin/activate
+   # pip install -e ".[dev]"
    ```
 
 3. **Run the test suite** to verify everything passes locally:
 
    ```bash
-   pytest -v
+   uv run pytest -v -m "not integration"
    ```
 
 ---
