@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & Community Discussions
+    url: https://github.com/TheMRVX/x2t/discussions
+    about: Ask usage questions, share ideas, or get setup help in GitHub Discussions.
+  - name: Security Vulnerabilities
+    url: https://github.com/TheMRVX/x2t/security/advisories/new
+    about: Report security vulnerabilities privately—do not open a public issue.
