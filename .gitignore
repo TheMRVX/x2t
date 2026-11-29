@@ -10,7 +10,6 @@ venv/
 build/
 develop-eggs/
 dist/
-downloads/
 eggs/
 .eggs/
 lib/
@@ -23,13 +22,15 @@ wheels/
 .installed.cfg
 *.egg
 
-# Testing
+# Testing & coverage
 .pytest_cache/
 .coverage
 htmlcov/
 
-# Local data / output
+# Local data, logs, and media output
 .worktrees/
+data/
+logs/
 downloads/
 test_downloads/
 temp/
@@ -37,7 +38,12 @@ temp/
 *.mp4
 *.m4s
 *.m3u8
-# Database and sessions
+
+# Databases, sessions, cookies, and keys
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
 *.sqlite3
 *.sqlite3-journal
 *.sqlite3-shm
@@ -45,8 +51,22 @@ temp/
 *.db
 *.session
 *.session-journal
+*session*.txt
 *.cookie
-cookies.txt
+*.cookies
+cookies*.txt
+*.pem
+*.key
+*.p12
+*.pfx
 
+# Environment files (keep template tracked)
 .env
+.env.*
+!.env.example
+
+# IDE & OS metadata
+.idea/
+.vscode/
 .DS_Store
+Thumbs.db
