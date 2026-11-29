@@ -38,3 +38,9 @@ include = ["x2t*"]
 
 [project.scripts]
 x2t = "x2t.__main__:main"
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "integration: live network tests against X/Twitter (deselected in default CI)",
+]
